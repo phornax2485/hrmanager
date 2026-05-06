@@ -5,79 +5,49 @@ namespace Database\Seeders;
 use App\Enums\HolidayType;
 use App\Models\Holiday;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class UsHolidaySeeder extends Seeder
 {
     public function run(): void
     {
-        foreach ([now()->year, now()->addYear()->year] as $year) {
-            foreach ($this->holidaysForYear($year) as $holiday) {
+        $year = now()->year;
+        $country = config('holidays.country', env('HOLIDAYS_COUNTRY', 'US'));
+        $url = "https://date.nager.at/api/v3/PublicHolidays/{$year}/{$country}";
+
+        try {
+            $response = Http::timeout(15)->get($url);
+
+            if ($response->failed()) {
+                Log::error("Error getting holidays from API: {$response->status()}", [
+                    'url' => $url,
+                ]);
+
+                return;
+            }
+
+            foreach ($response->json() as $holiday) {
+                if (! data_get($holiday, 'global')) {
+                    continue;
+                }
+
                 Holiday::query()->updateOrCreate(
                     ['date' => $holiday['date']],
-                    $holiday,
+                    [
+                        'year' => (int) date('Y', strtotime($holiday['date'])),
+                        'date' => $holiday['date'],
+                        'name' => $holiday['name'],
+                        'holiday_type' => HolidayType::Movable,
+                    ],
                 );
             }
+
+            $this->command?->info("{$year} holidays for {$country} successfully saved.");
+        } catch (\Throwable $exception) {
+            Log::error('Error in UsHolidaySeeder: '.$exception->getMessage(), [
+                'url' => $url,
+            ]);
         }
-    }
-
-    private function holidaysForYear(int $year): array
-    {
-        return [
-            $this->fixed($year, '01-01', "New Year's Day"),
-            $this->nthWeekday($year, 1, Carbon::MONDAY, 3, 'Martin Luther King Jr. Day'),
-            $this->nthWeekday($year, 2, Carbon::MONDAY, 3, "Washington's Birthday"),
-            $this->lastWeekday($year, 5, Carbon::MONDAY, 'Memorial Day'),
-            $this->fixed($year, '07-04', 'Independence Day'),
-            $this->nthWeekday($year, 9, Carbon::MONDAY, 1, 'Labor Day'),
-            $this->nthWeekday($year, 10, Carbon::MONDAY, 2, 'Columbus Day'),
-            $this->fixed($year, '11-11', 'Veterans Day'),
-            $this->nthWeekday($year, 11, Carbon::THURSDAY, 4, 'Thanksgiving Day'),
-            $this->fixed($year, '12-25', 'Christmas Day'),
-        ];
-    }
-
-    private function fixed(int $year, string $monthDay, string $name): array
-    {
-        return [
-            'year' => $year,
-            'date' => Carbon::createFromFormat('Y-m-d', "{$year}-{$monthDay}")->toDateString(),
-            'name' => $name,
-            'holiday_type' => HolidayType::Fixed,
-        ];
-    }
-
-    private function nthWeekday(int $year, int $month, int $weekday, int $nth, string $name): array
-    {
-        $date = Carbon::create($year, $month, 1);
-
-        while ($date->dayOfWeek !== $weekday) {
-            $date->addDay();
-        }
-
-        $date->addWeeks($nth - 1);
-
-        return [
-            'year' => $year,
-            'date' => $date->toDateString(),
-            'name' => $name,
-            'holiday_type' => HolidayType::Movable,
-        ];
-    }
-
-    private function lastWeekday(int $year, int $month, int $weekday, string $name): array
-    {
-        $date = Carbon::create($year, $month, 1)->endOfMonth();
-
-        while ($date->dayOfWeek !== $weekday) {
-            $date->subDay();
-        }
-
-        return [
-            'year' => $year,
-            'date' => $date->toDateString(),
-            'name' => $name,
-            'holiday_type' => HolidayType::Movable,
-        ];
     }
 }
