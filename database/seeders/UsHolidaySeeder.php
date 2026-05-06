@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\HolidayType;
 use App\Models\Holiday;
+use RuntimeException;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -20,12 +21,17 @@ class UsHolidaySeeder extends Seeder
             $response = Http::timeout(15)->get($url);
 
             if ($response->failed()) {
-                Log::error("Error getting holidays from API: {$response->status()}", [
+                $message = "Error getting holidays from API: {$response->status()}";
+
+                Log::error($message, [
                     'url' => $url,
                 ]);
+                $this->command?->error($message);
 
-                return;
+                throw new RuntimeException($message);
             }
+
+            $saved = 0;
 
             foreach ($response->json() as $holiday) {
                 if (! data_get($holiday, 'global')) {
@@ -41,13 +47,27 @@ class UsHolidaySeeder extends Seeder
                         'holiday_type' => HolidayType::Movable,
                     ],
                 );
+
+                $saved++;
             }
 
-            $this->command?->info("{$year} holidays for {$country} successfully saved.");
+            if ($saved === 0) {
+                $message = "No global holidays were returned by the API for {$year} / {$country}.";
+
+                Log::warning($message, ['url' => $url]);
+                $this->command?->warn($message);
+
+                throw new RuntimeException($message);
+            }
+
+            $this->command?->info("{$saved} holidays for {$year} / {$country} successfully saved.");
         } catch (\Throwable $exception) {
             Log::error('Error in UsHolidaySeeder: '.$exception->getMessage(), [
                 'url' => $url,
             ]);
+            $this->command?->error('Error in UsHolidaySeeder: '.$exception->getMessage());
+
+            throw $exception;
         }
     }
 }
