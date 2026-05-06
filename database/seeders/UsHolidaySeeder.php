@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Enums\HolidayType;
 use App\Models\Holiday;
 use RuntimeException;
 use Illuminate\Database\Seeder;
@@ -44,7 +43,7 @@ class UsHolidaySeeder extends Seeder
                         'year' => (int) date('Y', strtotime($holiday['date'])),
                         'date' => $holiday['date'],
                         'name' => $holiday['name'],
-                        'holiday_type' => HolidayType::Movable,
+                        'is_movable' => true,
                     ],
                 );
 

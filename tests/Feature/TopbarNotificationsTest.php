@@ -69,7 +69,7 @@ class TopbarNotificationsTest extends TestCase
             'year' => (int) now()->format('Y'),
             'date' => now()->addMonth()->toDateString(),
             'name' => 'Memorial Day',
-            'holiday_type' => 'movable',
+            'is_movable' => true,
         ]);
 
         $holidayRequest = HolidayRequest::query()->create([

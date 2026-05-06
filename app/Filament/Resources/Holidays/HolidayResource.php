@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\Holidays;
 
 use App\Enums\HolidayRequestStatus;
-use App\Enums\HolidayType;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Resources\Holidays\Pages\ManageHolidays;
 use App\Models\Holiday;
@@ -15,12 +14,13 @@ use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,9 +45,9 @@ class HolidayResource extends BaseResource
             TextInput::make('name')->required()->maxLength(255),
             DatePicker::make('date')->required(),
             TextInput::make('year')->numeric()->required(),
-            Select::make('holiday_type')
-                ->options(collect(HolidayType::cases())->mapWithKeys(fn (HolidayType $type) => [$type->value => $type->label()])->all())
-                ->required(),
+            Toggle::make('is_movable')
+                ->label('Is movable')
+                ->default(true),
         ]);
     }
 
@@ -68,7 +68,7 @@ class HolidayResource extends BaseResource
             ->columns([
                 TextColumn::make('date')->date()->sortable(),
                 TextColumn::make('name')->searchable(),
-                TextColumn::make('holiday_type')->badge()->formatStateUsing(fn (HolidayType|string|null $state) => $state instanceof HolidayType ? $state->label() : $state),
+                IconColumn::make('is_movable')->label('Movable')->boolean(),
                 TextColumn::make('request_status')
                     ->label('Request status')
                     ->state(fn (Holiday $record) => static::requestForCurrentUser($record)?->status?->label())

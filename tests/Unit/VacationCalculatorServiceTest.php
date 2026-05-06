@@ -4,7 +4,6 @@ namespace Tests\Unit;
 
 use App\Enums\EmployeeStatus;
 use App\Enums\HolidayRequestStatus;
-use App\Enums\HolidayType;
 use App\Enums\UserRole;
 use App\Models\Employee;
 use App\Models\EmployeeVacationPeriod;
@@ -29,7 +28,7 @@ class VacationCalculatorServiceTest extends TestCase
             'year' => 2026,
             'date' => '2026-05-01',
             'name' => 'Labor Day',
-            'holiday_type' => HolidayType::Fixed,
+            'is_movable' => false,
         ]);
 
         HolidayRequest::query()->create([

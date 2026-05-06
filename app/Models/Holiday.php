@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\HolidayType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -12,14 +11,14 @@ class Holiday extends Model
         'year',
         'date',
         'name',
-        'holiday_type',
+        'is_movable',
     ];
 
     protected function casts(): array
     {
         return [
             'date' => 'date',
-            'holiday_type' => HolidayType::class,
+            'is_movable' => 'bool',
         ];
     }
 
@@ -30,12 +29,12 @@ class Holiday extends Model
 
     public function movable(): bool
     {
-        return $this->holiday_type === HolidayType::Movable;
+        return $this->is_movable;
     }
 
     public function fixed(): bool
     {
-        return $this->holiday_type === HolidayType::Fixed;
+        return ! $this->is_movable;
     }
 
     public function weekend(): bool
