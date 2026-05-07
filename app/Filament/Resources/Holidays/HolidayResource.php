@@ -77,7 +77,7 @@ class HolidayResource extends BaseResource
                 EditAction::make()->visible(fn () => static::onAdminPanel()),
                 DeleteAction::make()->visible(fn () => static::onAdminPanel()),
                 Action::make('confirm')
-                    ->visible(fn (Holiday $record): bool => static::onEmployeePanel() && blank(static::requestForCurrentUser($record)))
+                    ->visible(fn (Holiday $record): bool => static::onEmployeePanel() && $record->movable() && blank(static::requestForCurrentUser($record)))
                     ->action(function (Holiday $record): void {
                         $employee = static::currentUser()?->employee;
 
@@ -128,14 +128,14 @@ class HolidayResource extends BaseResource
                     }),
                 Action::make('cancel_confirmation')
                     ->color('gray')
-                    ->visible(fn (Holiday $record): bool => static::requestForCurrentUser($record)?->status === HolidayRequestStatus::Confirmed)
+                    ->visible(fn (Holiday $record): bool => $record->movable() && static::requestForCurrentUser($record)?->status === HolidayRequestStatus::Confirmed)
                     ->action(fn (Holiday $record) => static::requestForCurrentUser($record)?->delete()),
                 Action::make('cancel_request')
                     ->color('gray')
-                    ->visible(fn (Holiday $record): bool => in_array(static::requestForCurrentUser($record)?->status, [HolidayRequestStatus::Rejected, HolidayRequestStatus::Requested], true))
+                    ->visible(fn (Holiday $record): bool => $record->movable() && in_array(static::requestForCurrentUser($record)?->status, [HolidayRequestStatus::Rejected, HolidayRequestStatus::Requested], true))
                     ->action(fn (Holiday $record) => static::requestForCurrentUser($record)?->delete()),
                 Action::make('review')
-                    ->visible(fn (Holiday $record): bool => static::requestForCurrentUser($record)?->status === HolidayRequestStatus::Rejected)
+                    ->visible(fn (Holiday $record): bool => $record->movable() && static::requestForCurrentUser($record)?->status === HolidayRequestStatus::Rejected)
                     ->form([
                         DatePicker::make('requested_date')->required(),
                         Textarea::make('note')->rows(4)->required(),
