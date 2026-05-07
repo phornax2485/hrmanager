@@ -3,10 +3,12 @@
 namespace App\Filament\Resources\Holidays;
 
 use App\Enums\HolidayRequestStatus;
+use App\Enums\VacationRequestStatus;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Resources\Holidays\Pages\ManageHolidays;
 use App\Models\Holiday;
 use App\Models\HolidayRequest;
+use App\Models\VacationRequest;
 use App\Services\NotificationService;
 use App\Services\SupervisorResolver;
 use BackedEnum;
@@ -17,6 +19,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -107,7 +110,7 @@ class HolidayResource extends BaseResource
                         }
 
                         $requestedDate = Carbon::parse($data['requested_date']);
-                        static::validateMoveRequest($record, $requestedDate);
+                        static::validateMoveRequestOrNotify($record, $requestedDate);
 
                         $request = HolidayRequest::query()->create([
                             'user_id' => static::currentUser()->id,
@@ -148,7 +151,7 @@ class HolidayResource extends BaseResource
                         }
 
                         $requestedDate = Carbon::parse($data['requested_date']);
-                        static::validateMoveRequest($record, $requestedDate, excludeRejected: true);
+                        static::validateMoveRequestOrNotify($record, $requestedDate, excludeRejected: true);
 
                         $request->update([
                             'requested_date' => $requestedDate->toDateString(),
@@ -201,6 +204,21 @@ class HolidayResource extends BaseResource
         return $holiday->requests()->where('user_id', static::currentUser()?->id)->with('notes')->first();
     }
 
+    protected static function validateMoveRequestOrNotify(Holiday $holiday, Carbon $requestedDate, bool $excludeRejected = false): void
+    {
+        try {
+            static::validateMoveRequest($holiday, $requestedDate, $excludeRejected);
+        } catch (ValidationException $exception) {
+            Notification::make()
+                ->danger()
+                ->title('Unable to move holiday')
+                ->body(collect($exception->errors())->flatten()->first() ?? 'The selected date is not valid for this holiday move request.')
+                ->send();
+
+            throw $exception;
+        }
+    }
+
     protected static function validateMoveRequest(Holiday $holiday, Carbon $requestedDate, bool $excludeRejected = false): void
     {
         if ($requestedDate->isPast() || $requestedDate->isToday()) {
@@ -217,6 +235,23 @@ class HolidayResource extends BaseResource
 
         if (Holiday::query()->whereDate('date', $requestedDate)->exists()) {
             throw ValidationException::withMessages(['requested_date' => 'The requested date cannot overlap another holiday.']);
+        }
+
+        $employee = static::currentUser()?->employee;
+
+        if ($employee && VacationRequest::query()
+            ->where('employee_id', $employee->id)
+            ->whereDate('start_date', '<=', $requestedDate)
+            ->whereDate('end_date', '>=', $requestedDate)
+            ->whereIn('status', [
+                VacationRequestStatus::Pending,
+                VacationRequestStatus::Approved,
+                VacationRequestStatus::Taken,
+            ])
+            ->exists()) {
+            throw ValidationException::withMessages([
+                'requested_date' => 'The selected date overlaps a vacation request that is pending, approved, or already taken.',
+            ]);
         }
 
         $query = HolidayRequest::query()
