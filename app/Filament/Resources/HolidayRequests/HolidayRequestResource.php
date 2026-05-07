@@ -11,6 +11,10 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -59,14 +63,81 @@ class HolidayRequestResource extends BaseResource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([]);
+        return $schema->components([
+            Section::make('Request Overview')
+                ->description('Summary of the holiday move request.')
+                ->components([
+                    Grid::make(2)->schema([
+                        TextEntry::make('user.name')
+                            ->label('Employee')
+                            ->icon(Heroicon::OutlinedUser)
+                            ->weight('semibold'),
+                        TextEntry::make('status')
+                            ->badge()
+                            ->formatStateUsing(fn (HolidayRequestStatus|string|null $state) => $state instanceof HolidayRequestStatus ? $state->label() : $state)
+                            ->color(fn (HolidayRequestStatus|string|null $state): string => match ($state instanceof HolidayRequestStatus ? $state : HolidayRequestStatus::tryFrom((string) $state)) {
+                                HolidayRequestStatus::Approved => 'success',
+                                HolidayRequestStatus::Rejected => 'danger',
+                                HolidayRequestStatus::Requested => 'warning',
+                                HolidayRequestStatus::Confirmed => 'info',
+                                HolidayRequestStatus::Taken => 'gray',
+                                default => 'gray',
+                            }),
+                        TextEntry::make('holiday.name')
+                            ->label('Holiday')
+                            ->icon(Heroicon::OutlinedCake)
+                            ->weight('semibold'),
+                        TextEntry::make('supervisor.user.name')
+                            ->label('Supervisor')
+                            ->placeholder('No supervisor assigned')
+                            ->icon(Heroicon::OutlinedUserGroup),
+                    ]),
+                ]),
+            Section::make('Dates')
+                ->description('Original holiday date and requested move date.')
+                ->components([
+                    Grid::make(2)->schema([
+                        TextEntry::make('holiday.date')
+                            ->label('Original date')
+                            ->date('F j, Y')
+                            ->icon(Heroicon::OutlinedCalendar),
+                        TextEntry::make('requested_date')
+                            ->label('Requested date')
+                            ->date('F j, Y')
+                            ->icon(Heroicon::OutlinedArrowRightCircle)
+                            ->weight('semibold'),
+                    ]),
+                ]),
+            Section::make('Notes')
+                ->description('Review history and comments attached to this request.')
+                ->components([
+                    RepeatableEntry::make('notes')
+                        ->label('')
+                        ->placeholder('No notes have been added to this request.')
+                        ->contained(false)
+                        ->schema([
+                            Grid::make(2)->schema([
+                                TextEntry::make('user.name')
+                                    ->label('Author')
+                                    ->placeholder('System'),
+                                TextEntry::make('created_at')
+                                    ->label('Created')
+                                    ->dateTime('M j, Y g:i A'),
+                            ]),
+                            TextEntry::make('message')
+                                ->label('Message')
+                                ->columnSpanFull()
+                                ->prose(),
+                        ]),
+                ]),
+        ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
             ->modifyQueryUsing(function (Builder $query): Builder {
-                $query->with(['user', 'holiday', 'notes', 'supervisor.user']);
+                $query->with(['user', 'holiday', 'notes.user', 'supervisor.user']);
 
                 $user = static::currentUser();
                 $employee = $user?->employee;
@@ -81,6 +152,7 @@ class HolidayRequestResource extends BaseResource
             ->columns([
                 TextColumn::make('user.name')->label('Employee')->searchable(),
                 TextColumn::make('holiday.name')->label('Holiday')->searchable(),
+                TextColumn::make('holiday.date')->label('Original Date')->date()->sortable(),
                 TextColumn::make('requested_date')->date(),
                 TextColumn::make('status')->badge()->formatStateUsing(fn (HolidayRequestStatus|string|null $state) => $state instanceof HolidayRequestStatus ? $state->label() : $state),
                 TextColumn::make('supervisor.user.name')->label('Supervisor'),
@@ -91,7 +163,7 @@ class HolidayRequestResource extends BaseResource
                     ->options(collect(HolidayRequestStatus::cases())->mapWithKeys(fn (HolidayRequestStatus $status) => [$status->value => $status->label()])->all()),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()->modalWidth('4xl'),
                 Action::make('approve')
                     ->color('success')
                     ->visible(fn (HolidayRequest $record): bool => $record->status === HolidayRequestStatus::Requested && static::canReview($record))
