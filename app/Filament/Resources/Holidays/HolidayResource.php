@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class HolidayResource extends BaseResource
 {
@@ -61,7 +62,7 @@ class HolidayResource extends BaseResource
                         ->where('year', now()->year)
                         ->with(['requests' => fn ($requestQuery) => $requestQuery
                             ->where('user_id', static::currentUser()?->id ?? 0)
-                            ->with('notes')]);
+                            ->with(['notes.user', 'supervisor.user', 'holiday'])]);
                 }
 
                 return $query->orderBy('date');
@@ -139,6 +140,14 @@ class HolidayResource extends BaseResource
                     ->action(fn (Holiday $record) => static::requestForCurrentUser($record)?->delete()),
                 Action::make('review')
                     ->visible(fn (Holiday $record): bool => $record->movable() && static::requestForCurrentUser($record)?->status === HolidayRequestStatus::Rejected)
+                    ->modalWidth('4xl')
+                    ->modalHeading('Review holiday move request')
+                    ->modalContent(function (Holiday $record): View {
+                        return view('filament.employee.holidays.review-request-summary', [
+                            'holiday' => $record,
+                            'request' => static::requestForCurrentUser($record),
+                        ]);
+                    })
                     ->form([
                         DatePicker::make('requested_date')->required(),
                         Textarea::make('note')->rows(4)->required(),
@@ -201,7 +210,10 @@ class HolidayResource extends BaseResource
             return $holiday->requests->first();
         }
 
-        return $holiday->requests()->where('user_id', static::currentUser()?->id)->with('notes')->first();
+        return $holiday->requests()
+            ->where('user_id', static::currentUser()?->id)
+            ->with(['notes.user', 'supervisor.user', 'holiday'])
+            ->first();
     }
 
     protected static function validateMoveRequestOrNotify(Holiday $holiday, Carbon $requestedDate, bool $excludeRejected = false): void
