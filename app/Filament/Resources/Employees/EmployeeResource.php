@@ -41,9 +41,14 @@ class EmployeeResource extends BaseResource
         return $schema->components([
             Select::make('user_id')
                 ->label('User')
-                ->options(fn () => User::query()->orderBy('name')->pluck('email', 'id')->all())
+                ->options(fn (?Employee $record) => static::availableUserOptions($record))
                 ->searchable()
-                ->required(),
+                ->required()
+                ->unique(ignoreRecord: true)
+                ->validationMessages([
+                    'unique' => 'This user already has an employee profile. Please choose a different user or edit the existing employee record.',
+                ])
+                ->helperText('Each user can only be linked to one employee record.'),
             Select::make('job_title_id')
                 ->label('Job title')
                 ->options(fn () => JobTitle::query()->orderBy('name')->pluck('name', 'id')->all())
@@ -88,5 +93,20 @@ class EmployeeResource extends BaseResource
         return [
             'index' => ManageEmployees::route('/'),
         ];
+    }
+
+    public static function availableUserOptions(?Employee $record = null): array
+    {
+        return User::query()
+            ->where(function (Builder $query) use ($record): void {
+                $query->whereDoesntHave('employee');
+
+                if ($record?->exists && filled($record->user_id)) {
+                    $query->orWhere('id', $record->user_id);
+                }
+            })
+            ->orderBy('name')
+            ->pluck('email', 'id')
+            ->all();
     }
 }

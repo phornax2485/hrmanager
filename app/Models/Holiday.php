@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Holiday extends Model
 {
@@ -20,6 +21,17 @@ class Holiday extends Model
             'date' => 'date',
             'is_movable' => 'bool',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $holiday): void {
+            if (blank($holiday->date)) {
+                return;
+            }
+
+            $holiday->year = Carbon::parse($holiday->date)->year;
+        });
     }
 
     public function requests(): HasMany

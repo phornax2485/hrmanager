@@ -14,10 +14,9 @@ use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Notifications\Notification;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -44,7 +43,6 @@ class HolidayResource extends BaseResource
         return $schema->components([
             TextInput::make('name')->required()->maxLength(255),
             DatePicker::make('date')->required(),
-            TextInput::make('year')->numeric()->required(),
             Toggle::make('is_movable')
                 ->label('Is movable')
                 ->default(true),
