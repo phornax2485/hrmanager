@@ -133,7 +133,11 @@ class HolidayResource extends BaseResource
                 Action::make('cancel_confirmation')
                     ->color('gray')
                     ->visible(fn (Holiday $record): bool => $record->movable() && static::requestForCurrentUser($record)?->status === HolidayRequestStatus::Confirmed)
-                    ->action(fn (Holiday $record) => static::requestForCurrentUser($record)?->delete()),
+                    ->action(function (Holiday $record): void {
+                        static::validateCancelConfirmationOrNotify($record);
+
+                        static::requestForCurrentUser($record)?->delete();
+                    }),
                 Action::make('cancel_request')
                     ->color('gray')
                     ->visible(fn (Holiday $record): bool => $record->movable() && in_array(static::requestForCurrentUser($record)?->status, [HolidayRequestStatus::Rejected, HolidayRequestStatus::Requested], true))
@@ -231,6 +235,21 @@ class HolidayResource extends BaseResource
         }
     }
 
+    protected static function validateCancelConfirmationOrNotify(Holiday $holiday): void
+    {
+        try {
+            static::validateCancelConfirmation($holiday);
+        } catch (ValidationException $exception) {
+            Notification::make()
+                ->danger()
+                ->title('Unable to cancel confirmation')
+                ->body(collect($exception->errors())->flatten()->first() ?? 'This holiday confirmation can no longer be canceled.')
+                ->send();
+
+            throw $exception;
+        }
+    }
+
     protected static function validateMoveRequest(Holiday $holiday, Carbon $requestedDate, bool $excludeRejected = false): void
     {
         if ($requestedDate->isPast() || $requestedDate->isToday()) {
@@ -276,6 +295,15 @@ class HolidayResource extends BaseResource
 
         if ($query->exists()) {
             throw ValidationException::withMessages(['requested_date' => 'That date has already been requested.']);
+        }
+    }
+
+    protected static function validateCancelConfirmation(Holiday $holiday): void
+    {
+        if ($holiday->date->lt(today()->startOfDay())) {
+            throw ValidationException::withMessages([
+                'holiday' => 'You cannot cancel the confirmation of a holiday with a date earlier than today.',
+            ]);
         }
     }
 }

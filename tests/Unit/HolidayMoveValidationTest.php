@@ -89,6 +89,28 @@ class HolidayMoveValidationTest extends TestCase
         }
     }
 
+    public function test_it_rejects_canceling_a_confirmation_for_a_past_holiday_date(): void
+    {
+        $employee = $this->makeEmployee();
+        $this->actingAs($employee->user);
+
+        $holiday = Holiday::query()->create([
+            'date' => now()->subDay()->toDateString(),
+            'name' => 'Past Holiday',
+            'is_movable' => true,
+        ]);
+
+        try {
+            TestHolidayResource::validateCancelConfirmationForTest($holiday);
+            $this->fail('Expected a validation exception for canceling a past holiday confirmation.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                'You cannot cancel the confirmation of a holiday with a date earlier than today.',
+                $exception->errors()['holiday'][0]
+            );
+        }
+    }
+
     private function makeEmployee(): Employee
     {
         $user = User::factory()->create(['role' => UserRole::Employee]);
@@ -108,5 +130,10 @@ class TestHolidayResource extends HolidayResource
     public static function validateMoveRequestForTest(Holiday $holiday, Carbon $requestedDate, bool $excludeRejected = false): void
     {
         static::validateMoveRequest($holiday, $requestedDate, $excludeRejected);
+    }
+
+    public static function validateCancelConfirmationForTest(Holiday $holiday): void
+    {
+        static::validateCancelConfirmation($holiday);
     }
 }
