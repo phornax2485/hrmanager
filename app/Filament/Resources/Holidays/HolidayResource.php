@@ -132,7 +132,9 @@ class HolidayResource extends BaseResource
                     }),
                 Action::make('cancel_confirmation')
                     ->color('gray')
-                    ->visible(fn (Holiday $record): bool => $record->movable() && static::requestForCurrentUser($record)?->status === HolidayRequestStatus::Confirmed)
+                    ->visible(fn (Holiday $record): bool => $record->movable()
+                        && $record->date->gte(today()->startOfDay())
+                        && static::requestForCurrentUser($record)?->status === HolidayRequestStatus::Confirmed)
                     ->action(function (Holiday $record): void {
                         static::validateCancelConfirmationOrNotify($record);
 
