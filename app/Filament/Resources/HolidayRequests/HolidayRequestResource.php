@@ -11,8 +11,8 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
-use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -111,24 +111,9 @@ class HolidayRequestResource extends BaseResource
             Section::make('Notes')
                 ->description('Review history and comments attached to this request.')
                 ->components([
-                    RepeatableEntry::make('notes')
+                    ViewEntry::make('notes')
                         ->label('')
-                        ->placeholder('No notes have been added to this request.')
-                        ->contained(false)
-                        ->schema([
-                            Grid::make(2)->schema([
-                                TextEntry::make('user.name')
-                                    ->label('Author')
-                                    ->placeholder('System'),
-                                TextEntry::make('created_at')
-                                    ->label('Created')
-                                    ->dateTime('M j, Y g:i A'),
-                            ]),
-                            TextEntry::make('message')
-                                ->label('Message')
-                                ->columnSpanFull()
-                                ->prose(),
-                        ]),
+                        ->view('filament.admin.holiday-requests.notes-chat'),
                 ]),
         ]);
     }
