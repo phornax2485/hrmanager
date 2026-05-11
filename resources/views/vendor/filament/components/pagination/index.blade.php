@@ -58,6 +58,26 @@
         </span>
     @endif
 
+    @if ($paginator->hasMorePages())
+        @php
+            if ($paginator instanceof CursorPaginator) {
+                $wireClickAction = "setPage('{$paginator->nextCursor()->encode()}', '{$paginator->getCursorName()}')";
+            } else {
+                $wireClickAction = "nextPage('{$paginator->getPageName()}')";
+            }
+        @endphp
+
+        <x-filament::button
+            color="gray"
+            rel="next"
+            :wire:click="$wireClickAction"
+            :wire:key="$this->getId() . '.pagination.next'"
+            class="fi-pagination-next-btn"
+        >
+            {{ __('filament::components/pagination.actions.next.label') }}
+        </x-filament::button>
+    @endif
+
     @if ((! $isSimple) && $paginator->hasPages())
         <ol class="fi-pagination-items">
             @if (! $paginator->onFirstPage())
@@ -182,25 +202,5 @@
                 </x-filament::input.wrapper>
             </label>
         </div>
-    @endif
-
-    @if ($paginator->hasMorePages())
-        @php
-            if ($paginator instanceof CursorPaginator) {
-                $wireClickAction = "setPage('{$paginator->nextCursor()->encode()}', '{$paginator->getCursorName()}')";
-            } else {
-                $wireClickAction = "nextPage('{$paginator->getPageName()}')";
-            }
-        @endphp
-
-        <x-filament::button
-            color="gray"
-            rel="next"
-            :wire:click="$wireClickAction"
-            :wire:key="$this->getId() . '.pagination.next'"
-            class="fi-pagination-next-btn"
-        >
-            {{ __('filament::components/pagination.actions.next.label') }}
-        </x-filament::button>
     @endif
 </nav>

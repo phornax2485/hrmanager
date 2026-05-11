@@ -3,3 +3,10 @@
 @source '../../../../app/Filament/**/*';
 @source '../../../../app/Livewire/**/*';
 @source '../../../../resources/views/**/*';
+
+@layer components {
+  .fi-pagination .fi-pagination-records-per-page-select-ctn {
+    grid-column-start: 3;
+    justify-self: end;
+  }
+}
