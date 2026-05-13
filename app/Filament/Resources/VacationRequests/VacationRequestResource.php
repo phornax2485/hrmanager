@@ -5,9 +5,7 @@ namespace App\Filament\Resources\VacationRequests;
 use App\Enums\VacationRequestStatus;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Resources\VacationRequests\Pages\ManageVacationRequests;
-use App\Models\Employee;
 use App\Models\EmployeeVacationPeriod;
-use App\Models\User;
 use App\Models\VacationRequest;
 use App\Services\NotificationService;
 use App\Services\SupervisorResolver;
@@ -18,9 +16,12 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -63,7 +64,57 @@ class VacationRequestResource extends BaseResource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([]);
+        return $schema->components([
+            Section::make('Request Overview')
+                ->description('Summary of the vacation request.')
+                ->components([
+                    Grid::make(2)->schema([
+                        TextEntry::make('employee.user.name')
+                            ->label('Employee')
+                            ->icon(Heroicon::OutlinedUser)
+                            ->visible(fn () => static::onAdminPanel()),
+                        TextEntry::make('vacationPeriod.period_year')
+                            ->label('Vacation period')
+                            ->icon(Heroicon::OutlinedCalendarDays)
+                            ->weight('semibold'),
+                        TextEntry::make('status')
+                            ->badge()
+                            ->formatStateUsing(fn (VacationRequestStatus|string|null $state) => $state instanceof VacationRequestStatus ? $state->label() : $state),
+                        TextEntry::make('approver.user.name')
+                            ->label('Reviewed by')
+                            ->placeholder('Pending review')
+                            ->icon(Heroicon::OutlinedUserCircle),
+                    ]),
+                ]),
+            Section::make('Dates')
+                ->description('Requested vacation window and duration.')
+                ->components([
+                    Grid::make(3)->schema([
+                        TextEntry::make('start_date')
+                            ->label('Start date')
+                            ->date('F j, Y')
+                            ->icon(Heroicon::OutlinedCalendar),
+                        TextEntry::make('end_date')
+                            ->label('End date')
+                            ->date('F j, Y')
+                            ->icon(Heroicon::OutlinedCalendar),
+                        TextEntry::make('days_requested')
+                            ->label('Days requested')
+                            ->badge(),
+                    ]),
+                ]),
+            Section::make('Notes')
+                ->components([
+                    TextEntry::make('reason')
+                        ->label('Reason')
+                        ->placeholder('No reason provided')
+                        ->columnSpanFull(),
+                    TextEntry::make('rejection_reason')
+                        ->label('Rejection reason')
+                        ->placeholder('Not rejected')
+                        ->columnSpanFull(),
+                ]),
+        ]);
     }
 
     public static function table(Table $table): Table
@@ -101,13 +152,19 @@ class VacationRequestResource extends BaseResource
                     ->options(collect(VacationRequestStatus::cases())->mapWithKeys(fn (VacationRequestStatus $status) => [$status->value => $status->label()])->all()),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()->modalWidth('4xl'),
                 EditAction::make()
                     ->visible(fn (VacationRequest $record): bool => static::onEmployeePanel() && $record->status === VacationRequestStatus::Rejected)
-                    ->mutateRecordDataUsing(fn (array $data): array => $data)
+                    ->fillForm(fn (VacationRequest $record): array => [
+                        'employee_vacation_period_id' => $record->employee_vacation_period_id,
+                        'start_date' => $record->start_date?->toDateString(),
+                        'days_requested' => $record->days_requested,
+                        'reason' => $record->reason,
+                    ])
                     ->using(function (VacationRequest $record, array $data): Model {
                         return static::saveEmployeeRequest($data, $record);
-                    }),
+                    })
+                    ->modalWidth('2xl'),
                 Action::make('cancel')
                     ->color('gray')
                     ->requiresConfirmation()
@@ -194,9 +251,7 @@ class VacationRequestResource extends BaseResource
         $employee = static::currentUser()?->employee;
 
         if (! $employee) {
-            throw ValidationException::withMessages([
-                'employee_vacation_period_id' => 'No employee profile is linked to this user.',
-            ]);
+            static::throwValidationError('employee_vacation_period_id', 'No employee profile is linked to this user.');
         }
 
         $period = EmployeeVacationPeriod::query()
@@ -206,46 +261,40 @@ class VacationRequestResource extends BaseResource
             ->first();
 
         if (! $period) {
-            throw ValidationException::withMessages([
-                'employee_vacation_period_id' => 'The selected vacation period is invalid.',
-            ]);
+            static::throwValidationError('employee_vacation_period_id', 'The selected vacation period is invalid.');
         }
 
         $startDate = Carbon::parse($data['start_date']);
         $daysRequested = (int) $data['days_requested'];
         $calculator = app(VacationCalculatorService::class);
 
+        if ($startDate->isBefore(today())) {
+            static::throwValidationError('start_date', 'The start date cannot be earlier than today.');
+        }
+
         if (! $calculator->isBusinessDay($startDate, $employee)) {
-            throw ValidationException::withMessages([
-                'start_date' => 'The start date must be a business day.',
-            ]);
+            static::throwValidationError('start_date', 'The start date must be a business day.');
         }
 
         $availableValidation = $calculator->validateAvailableDays($employee, $period, $daysRequested);
 
         if (! $availableValidation['valid']) {
-            throw ValidationException::withMessages([
-                'days_requested' => $availableValidation['message'],
-            ]);
+            static::throwValidationError('days_requested', $availableValidation['message']);
         }
 
         $dateValidation = $calculator->validateVacationDates($startDate, $daysRequested, $employee);
 
         if (! $dateValidation['valid']) {
-            throw ValidationException::withMessages([
-                'start_date' => $dateValidation['message'].' '.implode(', ', $dateValidation['conflicts']),
-            ]);
+            static::throwValidationError('start_date', $dateValidation['message'].' '.implode(', ', $dateValidation['conflicts']));
         }
 
         $supervisor = app(SupervisorResolver::class)->resolveFor($employee);
 
         if (! $supervisor) {
-            throw ValidationException::withMessages([
-                'employee_vacation_period_id' => 'No supervisor is configured for this employee.',
-            ]);
+            static::throwValidationError('employee_vacation_period_id', 'No supervisor is configured for this employee.');
         }
 
-        $vacationRequest = $record ?? new VacationRequest();
+        $vacationRequest = $record ?? new VacationRequest;
         $vacationRequest->fill([
             'employee_vacation_period_id' => $period->id,
             'employee_id' => $employee->id,
@@ -293,5 +342,18 @@ class VacationRequestResource extends BaseResource
         $employee = $user?->employee;
 
         return (bool) ($user?->isAdmin() || $employee?->ceo() || $record->employee->supervisor_id === $employee?->id);
+    }
+
+    protected static function throwValidationError(string $field, string $message): never
+    {
+        Notification::make()
+            ->danger()
+            ->title('Vacation request could not be saved')
+            ->body($message)
+            ->send();
+
+        throw ValidationException::withMessages([
+            $field => $message,
+        ]);
     }
 }

@@ -63,7 +63,10 @@ class VacationRequest extends Model
 
     public function cancellable(): bool
     {
-        return in_array($this->status, [VacationRequestStatus::Pending, VacationRequestStatus::Approved], true)
-            && $this->start_date->isFuture();
+        return in_array($this->status, [
+            VacationRequestStatus::Pending,
+            VacationRequestStatus::Approved,
+            VacationRequestStatus::Rejected,
+        ], true);
     }
 }
