@@ -53,7 +53,7 @@ class VacationCalculatorService
             ->exists();
     }
 
-    public function availableDays(Employee $employee, int $periodYear): int
+    public function availableDays(Employee $employee, int $periodYear, ?VacationRequest $ignoreRequest = null): int
     {
         $period = EmployeeVacationPeriod::query()
             ->where('employee_id', $employee->id)
@@ -68,15 +68,16 @@ class VacationCalculatorService
         $reservedDays = VacationRequest::query()
             ->where('employee_id', $employee->id)
             ->where('employee_vacation_period_id', $period->id)
-            ->whereNotIn('status', [VacationRequestStatus::Rejected, VacationRequestStatus::Cancelled])
+            ->when($ignoreRequest, fn ($query) => $query->whereKeyNot($ignoreRequest->getKey()))
+            ->where('status', '!=', VacationRequestStatus::Cancelled)
             ->sum('days_requested');
 
         return max($period->total_days - $reservedDays, 0);
     }
 
-    public function validateAvailableDays(Employee $employee, EmployeeVacationPeriod $period, int $daysRequested): array
+    public function validateAvailableDays(Employee $employee, EmployeeVacationPeriod $period, int $daysRequested, ?VacationRequest $ignoreRequest = null): array
     {
-        $available = $this->availableDays($employee, $period->period_year);
+        $available = $this->availableDays($employee, $period->period_year, $ignoreRequest);
 
         if ($daysRequested > $available) {
             return [
@@ -93,7 +94,7 @@ class VacationCalculatorService
         ];
     }
 
-    public function validateVacationDates(CarbonInterface $startDate, int $daysRequested, Employee $employee): array
+    public function validateVacationDates(CarbonInterface $startDate, int $daysRequested, Employee $employee, ?VacationRequest $ignoreRequest = null): array
     {
         $endDate = $this->calculateEndDate($startDate, $daysRequested, $employee);
         $conflicts = [];
@@ -121,12 +122,28 @@ class VacationCalculatorService
                 $conflicts[] = "Moved holiday: {$request->holiday->name} to {$request->requested_date->format('m/d/Y')}";
             });
 
+        VacationRequest::query()
+            ->where('employee_id', $employee->id)
+            ->whereIn('status', [
+                VacationRequestStatus::Pending,
+                VacationRequestStatus::Approved,
+            ])
+            ->when($ignoreRequest, fn ($query) => $query->whereKeyNot($ignoreRequest->getKey()))
+            ->whereDate('start_date', '<=', $endDate->toDateString())
+            ->whereDate('end_date', '>=', $startDate->toDateString())
+            ->get()
+            ->each(function (VacationRequest $request) use (&$conflicts): void {
+                $status = $request->status instanceof VacationRequestStatus ? $request->status->label() : (string) $request->status;
+
+                $conflicts[] = "Existing {$status} vacation request: {$request->start_date->format('m/d/Y')} to {$request->end_date->format('m/d/Y')}";
+            });
+
         return [
             'valid' => count($conflicts) === 0,
             'conflicts' => $conflicts,
             'message' => count($conflicts) === 0
                 ? ''
-                : 'The selected vacation dates conflict with holidays or moved holidays.',
+                : 'The selected vacation dates conflict with holidays, moved holidays, or existing vacation requests.',
         ];
     }
 }

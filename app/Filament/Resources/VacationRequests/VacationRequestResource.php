@@ -276,13 +276,13 @@ class VacationRequestResource extends BaseResource
             static::throwValidationError('start_date', 'The start date must be a business day.');
         }
 
-        $availableValidation = $calculator->validateAvailableDays($employee, $period, $daysRequested);
+        $availableValidation = $calculator->validateAvailableDays($employee, $period, $daysRequested, $record);
 
         if (! $availableValidation['valid']) {
             static::throwValidationError('days_requested', $availableValidation['message']);
         }
 
-        $dateValidation = $calculator->validateVacationDates($startDate, $daysRequested, $employee);
+        $dateValidation = $calculator->validateVacationDates($startDate, $daysRequested, $employee, $record);
 
         if (! $dateValidation['valid']) {
             static::throwValidationError('start_date', $dateValidation['message'].' '.implode(', ', $dateValidation['conflicts']));

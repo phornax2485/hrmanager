@@ -60,7 +60,7 @@ class EmployeeVacationPeriod extends Model
     public function refreshAvailability(): void
     {
         $reservedDays = $this->vacationRequests()
-            ->whereNotIn('status', [VacationRequestStatus::Rejected, VacationRequestStatus::Cancelled])
+            ->where('status', '!=', VacationRequestStatus::Cancelled)
             ->sum('days_requested');
 
         $approvedDays = $this->vacationRequests()

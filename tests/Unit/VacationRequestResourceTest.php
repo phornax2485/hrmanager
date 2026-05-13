@@ -137,18 +137,116 @@ class VacationRequestResourceTest extends TestCase
         $updatedRequest = TestVacationRequestResource::saveEmployeeRequestForTest([
             'employee_vacation_period_id' => $period->id,
             'start_date' => '2026-06-15',
-            'days_requested' => 2,
+            'days_requested' => 8,
             'reason' => 'Updated reason',
         ], $request);
 
         $this->assertTrue($updatedRequest->is($request));
         $this->assertSame(VacationRequestStatus::Pending, $updatedRequest->status);
         $this->assertSame('2026-06-15', $updatedRequest->start_date->toDateString());
-        $this->assertSame(2, $updatedRequest->days_requested);
+        $this->assertSame(8, $updatedRequest->days_requested);
         $this->assertSame('Updated reason', $updatedRequest->reason);
         $this->assertNull($updatedRequest->rejection_reason);
 
         Carbon::setTestNow();
+    }
+
+    public function test_it_rejects_a_new_request_that_overlaps_a_pending_request(): void
+    {
+        Carbon::setTestNow('2026-05-13 12:00:00');
+
+        $employee = $this->makeEmployeeWithSupervisor();
+        $period = EmployeeVacationPeriod::query()->create([
+            'employee_id' => $employee->id,
+            'period_year' => 2026,
+            'total_days' => 10,
+            'days_used' => 0,
+            'days_available' => 10,
+            'is_active' => true,
+        ]);
+
+        VacationRequest::query()->create([
+            'employee_vacation_period_id' => $period->id,
+            'employee_id' => $employee->id,
+            'start_date' => '2026-06-10',
+            'end_date' => '2026-06-12',
+            'days_requested' => 3,
+            'status' => VacationRequestStatus::Pending,
+        ]);
+
+        $this->actingAs($employee->user);
+
+        try {
+            TestVacationRequestResource::saveEmployeeRequestForTest([
+                'employee_vacation_period_id' => $period->id,
+                'start_date' => '2026-06-10',
+                'days_requested' => 2,
+                'reason' => 'Duplicate range',
+            ]);
+
+            $this->fail('Expected a validation exception for overlapping vacation requests.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString(
+                'The selected vacation dates conflict with holidays, moved holidays, or existing vacation requests.',
+                $exception->errors()['start_date'][0]
+            );
+            $this->assertStringContainsString(
+                'Existing Pending vacation request',
+                $exception->errors()['start_date'][0]
+            );
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_it_rejects_a_new_request_when_rejected_pending_and_approved_days_exceed_the_limit(): void
+    {
+        Carbon::setTestNow('2026-05-13 12:00:00');
+
+        $employee = $this->makeEmployeeWithSupervisor();
+        $period = EmployeeVacationPeriod::query()->create([
+            'employee_id' => $employee->id,
+            'period_year' => 2026,
+            'total_days' => 10,
+            'days_used' => 0,
+            'days_available' => 10,
+            'is_active' => true,
+        ]);
+
+        foreach ([
+            ['2026-06-01', '2026-06-02', 2, VacationRequestStatus::Rejected],
+            ['2026-06-03', '2026-06-05', 3, VacationRequestStatus::Pending],
+            ['2026-06-08', '2026-06-10', 3, VacationRequestStatus::Approved],
+        ] as [$startDate, $endDate, $daysRequested, $status]) {
+            VacationRequest::query()->create([
+                'employee_vacation_period_id' => $period->id,
+                'employee_id' => $employee->id,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'days_requested' => $daysRequested,
+                'status' => $status,
+            ]);
+        }
+
+        $this->actingAs($employee->user);
+
+        try {
+            TestVacationRequestResource::saveEmployeeRequestForTest([
+                'employee_vacation_period_id' => $period->id,
+                'start_date' => '2026-06-15',
+                'days_requested' => 3,
+                'reason' => 'Too many days',
+            ]);
+
+            $this->fail('Expected a validation exception for exceeding available days.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                'Only 2 days are available for this period.',
+                $exception->errors()['days_requested'][0]
+            );
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     private function makeEmployeeWithSupervisor(): Employee
