@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Mail\ActionMail;
+use App\Models\EmployeeVacationPeriod;
 use App\Models\HolidayRequest;
 use App\Models\VacationRequest;
 use App\Notifications\HolidayRequestStatusNotification;
+use App\Notifications\VacationPlanningAvailableNotification;
 use App\Notifications\VacationRequestStatusNotification;
 use Illuminate\Support\Facades\Mail;
 
@@ -108,5 +110,10 @@ class NotificationService
             actionLabel: 'Revisar y reenviar',
             actionUrl: url('/employee/holidays'),
         ));
+    }
+
+    public function vacationPlanningAvailable(EmployeeVacationPeriod $vacationPeriod): void
+    {
+        $vacationPeriod->employee->user?->notify(new VacationPlanningAvailableNotification($vacationPeriod));
     }
 }
