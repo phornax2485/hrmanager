@@ -144,7 +144,7 @@ class VacationRequestResource extends BaseResource
                 TextColumn::make('end_date')->date()->sortable(),
                 TextColumn::make('days_requested')->sortable(),
                 TextColumn::make('status')->badge()->formatStateUsing(fn (VacationRequestStatus|string|null $state) => $state instanceof VacationRequestStatus ? $state->label() : $state),
-                TextColumn::make('approver.user.name')->label('Approved by')->toggleable(),
+                TextColumn::make('approver.user.name')->label('Reviewed by')->toggleable(),
                 TextColumn::make('rejection_reason')->limit(40)->toggleable(),
             ])
             ->filters([
@@ -175,7 +175,7 @@ class VacationRequestResource extends BaseResource
                     }),
                 Action::make('approve')
                     ->color('success')
-                    ->visible(fn (VacationRequest $record): bool => static::onAdminPanel() && static::canReview($record))
+                    ->visible(fn (VacationRequest $record): bool => static::onAdminPanel() && $record->status === VacationRequestStatus::Pending && static::canReview($record))
                     ->action(function (VacationRequest $record): void {
                         if ($record->status !== VacationRequestStatus::Pending) {
                             return;
@@ -196,7 +196,7 @@ class VacationRequestResource extends BaseResource
                     ->form([
                         Textarea::make('rejection_reason')->required()->rows(4),
                     ])
-                    ->visible(fn (VacationRequest $record): bool => static::onAdminPanel() && static::canReview($record))
+                    ->visible(fn (VacationRequest $record): bool => static::onAdminPanel() && $record->status === VacationRequestStatus::Pending && static::canReview($record))
                     ->action(function (VacationRequest $record, array $data): void {
                         if ($record->status !== VacationRequestStatus::Pending) {
                             return;
