@@ -26,6 +26,8 @@ class EmployeeResource extends BaseResource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
+    protected static ?int $navigationSort = 5;
+
     public static function shouldRegisterNavigation(): bool
     {
         return static::onAdminPanel();

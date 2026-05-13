@@ -31,6 +31,8 @@ class HolidayRequestResource extends BaseResource
 
     protected static ?string $navigationLabel = 'Holiday Approvals';
 
+    protected static ?int $navigationSort = 4;
+
     public static function shouldRegisterNavigation(): bool
     {
         return static::onAdminPanel();

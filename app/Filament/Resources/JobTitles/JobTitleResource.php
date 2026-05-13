@@ -21,6 +21,8 @@ class JobTitleResource extends BaseResource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
 
+    protected static ?int $navigationSort = 6;
+
     public static function shouldRegisterNavigation(): bool
     {
         return static::onAdminPanel();

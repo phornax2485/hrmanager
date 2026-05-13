@@ -42,6 +42,11 @@ class HolidayResource extends BaseResource
         return static::onEmployeePanel() ? 'My Holidays' : 'Holidays';
     }
 
+    public static function getNavigationSort(): ?int
+    {
+        return static::onAdminPanel() ? 3 : null;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([

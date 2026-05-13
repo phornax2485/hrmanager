@@ -29,6 +29,8 @@ class EmployeeVacationPeriodResource extends BaseResource
 
     protected static ?string $navigationLabel = 'Vacation Periods';
 
+    protected static ?int $navigationSort = 1;
+
     public static function shouldRegisterNavigation(): bool
     {
         return static::onAdminPanel();

@@ -48,6 +48,11 @@ class VacationRequestResource extends BaseResource
         return in_array(static::currentPanelId(), ['admin', 'employee'], true);
     }
 
+    public static function getNavigationSort(): ?int
+    {
+        return static::onAdminPanel() ? 2 : null;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
