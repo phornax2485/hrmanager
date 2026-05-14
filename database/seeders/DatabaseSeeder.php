@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CoreSeeder::class,
             UsHolidaySeeder::class,
+            DemoSeeder::class,
         ]);
     }
 }
