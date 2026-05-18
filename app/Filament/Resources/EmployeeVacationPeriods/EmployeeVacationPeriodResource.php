@@ -6,6 +6,7 @@ use App\Filament\Resources\BaseResource;
 use App\Filament\Resources\EmployeeVacationPeriods\Pages\ManageEmployeeVacationPeriods;
 use App\Models\Employee;
 use App\Models\EmployeeVacationPeriod;
+use App\Models\Setting;
 use BackedEnum;
 use Closure;
 use Filament\Actions\BulkActionGroup;
@@ -64,9 +65,9 @@ class EmployeeVacationPeriodResource extends BaseResource
 
                     $fail('A vacation period for this employee and year already exists.');
                 }),
-            TextInput::make('total_days')->numeric()->minValue(0)->required()->default(10),
+            TextInput::make('total_days')->numeric()->minValue(0)->required()->default(fn () => (int) Setting::getValue('vacation_days_per_period', 10)),
             TextInput::make('days_used')->numeric()->minValue(0)->default(0),
-            TextInput::make('days_available')->numeric()->minValue(0)->default(10),
+            TextInput::make('days_available')->numeric()->minValue(0)->default(fn () => (int) Setting::getValue('vacation_days_per_period', 10)),
             Toggle::make('is_active')->default(true),
             DatePicker::make('activated_at'),
         ]);

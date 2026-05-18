@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Employee;
 use App\Models\EmployeeVacationPeriod;
+use App\Models\Setting;
 use App\Services\NotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,7 @@ class PrepareUpcomingVacationPeriods extends Command
         $today = today()->startOfDay();
         $windowEnd = $today->copy()->addDays(30);
         $periodYear = (int) $today->format('Y');
+        $vacationDays = (int) Setting::getValue('vacation_days_per_period', 10);
         $createdCount = 0;
 
         Employee::query()
@@ -26,7 +28,7 @@ class PrepareUpcomingVacationPeriods extends Command
             ->whereNotNull('hire_date')
             ->with('user')
             ->get()
-            ->each(function (Employee $employee) use ($notificationService, $today, $windowEnd, $periodYear, &$createdCount): void {
+            ->each(function (Employee $employee) use ($notificationService, $today, $windowEnd, $periodYear, $vacationDays, &$createdCount): void {
                 $nextAnniversary = $this->nextAnniversaryDate($employee->hire_date, $today);
 
                 if (! $nextAnniversary) {
@@ -44,9 +46,9 @@ class PrepareUpcomingVacationPeriods extends Command
                 $period = EmployeeVacationPeriod::query()->create([
                     'employee_id' => $employee->id,
                     'period_year' => $periodYear,
-                    'total_days' => 10,
+                    'total_days' => $vacationDays,
                     'days_used' => 0,
-                    'days_available' => 10,
+                    'days_available' => $vacationDays,
                     'is_active' => true,
                 ]);
 

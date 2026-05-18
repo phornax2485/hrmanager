@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Holiday;
+use App\Models\Setting;
 use RuntimeException;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Http;
@@ -13,7 +14,7 @@ class UsHolidaySeeder extends Seeder
     public function run(): void
     {
         $year = now()->year;
-        $country = config('holidays.country', env('HOLIDAYS_COUNTRY', 'US'));
+        $country = Setting::getValue('default_holiday_country', config('holidays.country', env('HOLIDAYS_COUNTRY', 'US')));
         $url = "https://date.nager.at/api/v3/PublicHolidays/{$year}/{$country}";
 
         try {
