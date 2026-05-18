@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('vacation-periods:prepare-upcoming')->dailyAt('03:00');
+Schedule::command('holiday-requests:mark-taken')->dailyAt('04:00');
